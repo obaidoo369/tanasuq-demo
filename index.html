@@ -766,6 +766,12 @@
     /* التقرير بين تاريخين */
     .range-bar { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
     .range-bar .form-group { flex: 1 1 160px; max-width: 240px; }
+    /* أسماء المخازن تظهر كاملة كما كُتبت، فتلتف في رأس الجدول ولا تضغط اسم الصنف */
+    @media screen and (min-width: 641px) {
+      .stock-table th { white-space: normal; vertical-align: bottom; padding-inline: 8px; }
+      .stock-table tbody td { padding-inline: 8px; }
+      .stock-table tbody td:first-child { min-width: 116px; }
+    }
     tr.total-row td { background: var(--bg-subtle); border-top: 2px solid var(--border-strong); font-weight: 700; }
     .sign-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; margin-top: 40px; break-inside: avoid; }
     .print-title { font-size: 15pt; margin: 0 0 8px; }
@@ -853,6 +859,9 @@
       input, select, textarea { font-size: 16px; }
 
       .role-btn { padding: 6px 10px; font-size: 14px; max-width: 150px; }
+      .brand-name { white-space: normal; overflow: visible; line-height: 1.35; }
+      .role-btn, .role-btn span { white-space: normal; }
+      .role-btn span { overflow: visible; line-height: 1.3; text-align: start; }
       /* مساحة لمس 44 بكسل مع شكل بحجم باقي الشارات */
       button.pill, button.pill:hover { min-height: 44px; border: 0 solid transparent; border-block-width: 7px; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--pill-line, transparent); transform: none; }
 
@@ -1757,7 +1766,7 @@
       const cleanName = String(name || '').trim();
       if (cleanName.length < 2) return fail('أدخل اسم المخزن الجديد.', 'name');
       if (isNameTaken(state.warehouses, cleanName, null)) return fail(`يوجد مخزن باسم «${cleanName}» من قبل.`, 'name');
-      const w = { id: uid('WH'), name: cleanName, location: String(location || 'موقع جديد').trim() };
+      const w = { id: uid('WH'), name: cleanName, location: String(location || '').trim() };
       const saved = commit(() => {
         state.warehouses.push(w);
         pushAudit('مخزن جديد', `${cleanName}`, { refType: 'warehouse', refId: w.id, warehouseId: w.id });
@@ -1816,7 +1825,7 @@
       const cleanLoc = String(location || '').trim();
       if (cleanName.length < 2) return { ok: false, error: 'أدخل اسم المخزن.' };
       if (renamed(w.name, cleanName) && isNameTaken(state.warehouses, cleanName, id)) return { ok: false, error: `يوجد مخزن آخر باسم «${cleanName}».` };
-      const changes = describeChanges([['الاسم', w.name, cleanName], ['الموقع', w.location, cleanLoc]]);
+      const changes = describeChanges([['الاسم', w.name, cleanName], ['الموقع', whLocation(w), cleanLoc]]);
       if (!changes) return { ok: false, error: 'لم تغيّر شيئاً.' };
       return commit(() => {
         w.name = cleanName;
@@ -2411,7 +2420,7 @@
       const sel = ui.warehouseFilter;
       const tile = (id, title, sub, canEdit) => `
         <div class="wh-tile ${sel === id ? 'active' : ''}">
-          <button type="button" class="wh-main" aria-pressed="${sel === id}" onclick="setWarehouseFilter('${id}')"><strong>${title}</strong><div class="cell-sub">${sub}</div></button>
+          <button type="button" class="wh-main" aria-pressed="${sel === id}" onclick="setWarehouseFilter('${id}')"><strong>${title}</strong>${sub ? `<div class="cell-sub">${sub}</div>` : ''}</button>
           ${canEdit ? `<button type="button" class="icon-btn quiet" title="تعديل المخزن" aria-label="تعديل المخزن" onclick="openEditWarehouseModal('${id}')">${icon('pencil')}</button>` : ''}
         </div>`;
 
@@ -2429,7 +2438,7 @@
           </div>
           <div class="wh-grid">
             ${tile('all', 'كل المخازن', countLabel(state.warehouses.length, 'warehouse'), false)}
-            ${state.warehouses.map(w => tile(escapeHtml(w.id), escapeHtml(w.name), escapeHtml(w.location || '—'), keeper)).join('')}
+            ${state.warehouses.map(w => tile(escapeHtml(w.id), escapeHtml(w.name), escapeHtml(whLocation(w)), keeper)).join('')}
           </div>
         </div>
         ${itemsSection(sel)}
@@ -4301,7 +4310,7 @@
         `↩️ *إشعار مرتجع — ${state.institutionName}*`,
         `رقم الإشعار: ${r.id}`,
         `التاريخ: ${formatDateShort(r.date)}`,
-        `من دكان: ${s?.name || ''}`,
+        `من: ${s?.name || ''}`,
         `رجعت إلى: ${w?.name || ''}`,
         `━━━━━━━━━━━━━━`,
         `الصنف: *${recItemName(r)}* (${recUnit(r)})`,
@@ -4336,7 +4345,7 @@
       document.getElementById('copySlipBtn').onclick = () => copyText(waSlip, 'تم نسخ إشعار المرتجع للواتساب ✓');
       document.getElementById('printSlipBtn').onclick = () => printSheet('إشعار مرتجع', `
         <h2 class="print-title">إشعار مرتجع رقم <span class="num">${escapeHtml(r.id)}</span></h2>
-        <div>التاريخ: ${formatDateShort(r.date)} · من دكان: ${escapeHtml(s?.name || '')} · رجعت إلى: ${escapeHtml(w?.name || '')}</div>
+        <div>التاريخ: ${formatDateShort(r.date)} · من: ${escapeHtml(s?.name || '')} · رجعت إلى: ${escapeHtml(w?.name || '')}</div>
         <table>
           <thead><tr><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ (ج.س)</th></tr></thead>
           <tbody><tr><td>${escapeHtml(recItemName(r))}</td><td>${escapeHtml(recUnit(r))}</td><td>${formatQty(r.qty)}</td><td>${formatQty(r.unitPrice)}</td><td>${formatQty(r.totalAmount)}</td></tr></tbody>
@@ -4920,7 +4929,8 @@
         </div>`).join('')}</div>`;
     }
 
-    const shortWhName = w => w.name.replace('مخزن ', '');
+    // الموقع الفارغ لا يُعرض، ومنه «موقع جديد» الذي كان البرنامج يكتبه من نفسه
+    const whLocation = w => (w.location === 'موقع جديد' ? '' : String(w.location || ''));
 
     function shopExtras(sum) {
       const parts = [
@@ -4971,11 +4981,11 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table class="stack-table">
+          <table class="stack-table stock-table">
             <thead>
               <tr>
                 <th>الصنف</th>
-                ${wide ? '<th>على المخازن</th>' : state.warehouses.map(w => `<th>${escapeHtml(shortWhName(w))}</th>`).join('')}
+                ${wide ? '<th>على المخازن</th>' : state.warehouses.map(w => `<th>${escapeHtml(w.name)}</th>`).join('')}
                 <th>المجموع</th>
               </tr>
             </thead>
@@ -4986,9 +4996,9 @@
                   ? `<td class="full cell-sub">${state.warehouses
                       .map(w => [w, getWarehouseStock(w.id, it.id)])
                       .filter(([, q]) => q)
-                      .map(([w, q]) => `${escapeHtml(shortWhName(w))}: <span class="num">${formatQty(q)}</span>`)
+                      .map(([w, q]) => `${escapeHtml(w.name)}: <span class="num">${formatQty(q)}</span>`)
                       .join(' · ') || '—'}</td>`
-                  : state.warehouses.map(w => `<td class="third" data-label="${escapeHtml(shortWhName(w))}"><span class="num">${formatQty(getWarehouseStock(w.id, it.id))}</span></td>`).join('');
+                  : state.warehouses.map(w => `<td class="third" data-label="${escapeHtml(w.name)}"><span class="num">${formatQty(getWarehouseStock(w.id, it.id))}</span></td>`).join('');
                 return `<tr>
                   <td class="full"><strong>${escapeHtml(it.name)}</strong><div class="cell-sub">${escapeHtml(it.unit)}</div></td>
                   ${cells}
@@ -5728,7 +5738,7 @@
         <form onsubmit="submitEditWarehouse(event, '${escapeHtml(id)}')">
           <div class="form-grid">
             <div class="form-group full"><label for="ewName">اسم المخزن</label><input id="ewName" type="text" value="${escapeHtml(w.name)}" required /></div>
-            <div class="form-group full"><label for="ewLoc">الموقع</label><input id="ewLoc" type="text" value="${escapeHtml(w.location || '')}" /></div>
+            <div class="form-group full"><label for="ewLoc">الموقع</label><input id="ewLoc" type="text" value="${escapeHtml(whLocation(w))}" /></div>
           </div>
           ${editButtons()}
         </form>
